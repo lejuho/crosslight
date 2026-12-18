@@ -1,0 +1,21 @@
+{
+  "name": "crosslight",
+  "version": "1.0.0",
+  "description": "Verify Ethereum signatures and EAS attestations inside Midnight Compact contracts",
+  "main": "index.js",
+  "scripts": {
+    "test": "node test/equiv.mjs",
+    "build:pure": "compactc --skip-zk contracts/pure/pure.compact build/pure"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@midnight-ntwrk/compact-runtime": "^0.22.0",
+    "@noble/curves": "^2.5.1",
+    "@noble/hashes": "^2.5.1",
+    "ethers": "^6.17.0"
+  },
+  "type": "module",
+  "private": "true"
+}

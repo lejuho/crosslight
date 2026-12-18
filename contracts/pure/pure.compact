@@ -1,0 +1,12 @@
+pragma language_version >= 0.29;
+import CompactStandardLibrary;
+
+export pure circuit kec66(data: Bytes<66>): Bytes<32> { return keccak256<Bytes<66>>(data); }
+export pure circuit kec60(data: Bytes<60>): Bytes<32> { return keccak256<Bytes<60>>(data); }
+export pure circuit addr(pk: Secp256k1Point): Bytes<20> { return secp256k1EthereumAddress(pk); }
+export pure circuit verify(h: Bytes<32>, sig: Secp256k1EcdsaSignature, pk: Secp256k1Point): Boolean {
+  return secp256k1EcdsaVerify(h, sig, pk);
+}
+export pure circuit kecTuple(a: Bytes<2>, b: Bytes<32>, c: Bytes<32>): Bytes<32> {
+  return keccak256<[Bytes<2>, Bytes<32>, Bytes<32>]>([a, b, c]);
+}

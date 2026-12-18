@@ -1,0 +1,29 @@
+pragma language_version >= 0.29;
+import CompactStandardLibrary;
+
+// Ledger writes make these impure, so the compiler emits ZKIR + keys for each.
+export ledger lastHash: Bytes<32>;
+export ledger lastAddr: Bytes<20>;
+export ledger lastOk: Boolean;
+
+// 1) keccak only over 66 raw bytes (EIP-712 envelope size)
+export circuit keccakOnly(data: Bytes<66>): [] {
+  lastHash = disclose(keccak256<Bytes<66>>(data));
+}
+
+// 2) ethereum address from public key
+export circuit ethAddress(pk: Secp256k1Point): [] {
+  lastAddr = disclose(secp256k1EthereumAddress(pk));
+}
+
+// 3) raw ECDSA verify over a given 32-byte digest
+export circuit ecdsaOnly(h: Bytes<32>, sig: Secp256k1EcdsaSignature, pk: Secp256k1Point): [] {
+  lastOk = disclose(secp256k1EcdsaVerify(h, sig, pk));
+}
+
+// 4) EIP-712: digest = keccak(0x1901 || domainSep || structHash); verify; derive signer address
+export circuit eip712Signer(envelope: Bytes<66>, sig: Secp256k1EcdsaSignature, pk: Secp256k1Point): [] {
+  const h = keccak256<Bytes<66>>(envelope);
+  assert(secp256k1EcdsaVerify(h, sig, pk), "bad signature");
+  lastAddr = disclose(secp256k1EthereumAddress(pk));
+}

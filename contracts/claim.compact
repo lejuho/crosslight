@@ -1,0 +1,32 @@
+pragma language_version >= 0.29;
+import CompactStandardLibrary;
+
+// Prototype: private cross-chain claim.
+// The holder proves (a) an EIP-712 signature by some Ethereum key over a claim bound to this
+// campaign and their Midnight recipient key, (b) that key's address is in the snapshot Merkle
+// tree, without revealing the address. Only a nullifier derived from the address is disclosed.
+export ledger snapshotRoot: MerkleTreeDigest;
+export ledger campaignDomainSep: Bytes<32>;
+export ledger eip712Prefix: Bytes<2>; // 0x1901, set at deploy (no byte literals in Compact)
+export ledger claimed: Set<Bytes<32>>;
+
+witness snapshotPath(addr: Bytes<20>): MerkleTreePath<20, Bytes<20>>;
+
+constructor(root: MerkleTreeDigest, domainSep: Bytes<32>, prefix1901: Bytes<2>) {
+  eip712Prefix = disclose(prefix1901);
+  snapshotRoot = disclose(root);
+  campaignDomainSep = disclose(domainSep);
+}
+
+export circuit claim(structHash: Bytes<32>, sig: Secp256k1EcdsaSignature, pk: Secp256k1Point): [] {
+  // EIP-712 digest bound to the campaign domain stored on-chain
+  const h = keccak256<[Bytes<2>, Bytes<32>, Bytes<32>]>([eip712Prefix, campaignDomainSep, structHash]);
+  assert(secp256k1EcdsaVerify(h, sig, pk), "bad signature");
+  const addr = secp256k1EthereumAddress(pk);
+  const path = snapshotPath(addr);
+  assert(path.leaf == addr, "path leaf mismatch");
+  assert(merkleTreePathRoot<20, Bytes<20>>(path) == snapshotRoot, "not in snapshot");
+  const nul = persistentHash<Vector<2, Bytes<32>>>([pad(32, "nightbridge:nul"), keccak256<Bytes<20>>(addr)]);
+  assert(!claimed.member(disclose(nul)), "already claimed");
+  claimed.insert(disclose(nul));
+}
