@@ -9,7 +9,7 @@
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
+  "license": "Apache-2.0",
   "dependencies": {
     "@midnight-ntwrk/compact-runtime": "^0.22.0",
     "@noble/curves": "^2.5.1",

@@ -1,8 +1,16 @@
 # Crosslight
 
-Verify Ethereum signatures (EIP-191, EIP-712) and EAS off-chain attestations inside
-Midnight Compact contracts, so a holder can prove eligibility from another chain
-without revealing which address they hold.
+**A library that makes it easy for Midnight dApps to run cross-chain airdrops and
+eligibility checks, without exposing which wallet anyone holds.**
+
+A dApp can say "holders of this Ethereum NFT" or "wallets that passed KYC" may claim.
+A holder proves they qualify with a signature from their existing wallet, and the
+claim happens on Midnight. The dApp learns only that the claim is valid and has not
+been made before. It never learns which wallet it came from, and it doesn't need its
+own server or a database of users.
+
+Under the hood: Ethereum signatures (EIP-191, EIP-712) and EAS off-chain attestations
+are verified inside Midnight Compact contracts with zero-knowledge proofs.
 
 Status: week 1 feasibility spike (KR NightForce 2기, weeks 5–8). Not audited. Test values only.
 
@@ -26,3 +34,6 @@ npm test             # compares Compact results with ethers v6
 ## Built on
 Midnight Compact standard library (`secp256k1EcdsaVerify`, `secp256k1EthereumAddress`, `keccak256`).
 Everything in this repository is written for this project; no third-party contract code is reused.
+
+## License
+Apache-2.0. See [LICENSE](LICENSE).
