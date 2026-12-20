@@ -1,0 +1,134 @@
+# Crosslight week 3: shielded payout, real keys, faster snapshots
+
+Date: 2026-12-20. Compact 0.37.0 (language 0.29), compact-runtime 0.22.0.
+
+Measurement machine: Apple M5 (10 cores), 16 GB RAM, macOS 27.2, Node 26.15.1.
+
+## Status by task (docs/WEEK3-SPEC.md)
+| # | task | status |
+|---|---|---|
+| 0 | toolchain, `npm test` | done. compactc 0.37.0 from the release zip, all tests pass |
+| 1 | real proof and timing | done. One `claim` proof takes about 16 s on proof server 9.0.2 |
+| 2 | shielded payout | done locally, with tests. Still k=17 |
+| 3 | preprod deploy/claim scripts | scripts written and type-checked; waiting on a Blockfrost preprod token and faucet funds |
+| 4 | snapshot speed | done. 100k addresses in 4.9 s |
+
+## 1. Key generation (no `--skip-zk`)
+`compactc contracts/claim.compact build/claim-zk`, SRS fetched from srs.midnight.network into `~/.cache/midnight/zk-params` (24 MB).
+
+| circuit | k | rows | keygen wall time | peak RSS | prover key | verifier key |
+|---|---|---|---|---|---|---|
+| claim (week 2, no payout) | 17 | 87,294 | 19.7 s | 2.76 GB | 285.2 MB | 3.3 KB |
+| claim (week 3, with payout) | 17 | 100,617 | 16.9 s | 2.77 GB | 285.2 MB | 3.3 KB |
+
+### Proof generation
+`scripts/prove-claim.mjs` runs one `claim` locally, serialises the proof preimage
+(`proofDataIntoSerializedPreimage`) and sends it with the real keys to the proof server through
+`createCheckPayload` / `createProvingPayload` from `@midnightntwrk/midnight-js-protocol/v9`,
+the same calls the official HTTP proof provider makes.
+
+Proof server: `midnightntwrk/proof-server:9.0.2` (arm64 image, native), Docker Desktop 29.10.2,
+VM limit 10 CPUs / 7.7 GiB, default 2 workers. `/k` on `claim.bzkir` returns 17.
+
+| run | snapshot size | `/check` | `/prove` | proof size |
+|---|---|---|---|---|
+| 1 (cold: first load of the 285 MB prover key) | 1,000 | 0.02 s | 21.4 s | 10,332 B |
+| 2 | 1,000 | — | 15.7 s | 10,332 B |
+| 3 | 1,000 | — | 16.0 s | 10,332 B |
+| 4 | 100,000 | — | 16.2 s | 10,332 B |
+
+Peak memory of the proof server container (cgroup `memory.peak`, reset by a restart before run 1):
+**4.27 GB** across the four runs. Snapshot size doesn't change proving time, as expected: the
+circuit always checks a depth-20 path.
+
+## 2. Shielded payout
+On a successful claim the contract mints a **fixed amount** of a campaign-specific shielded token
+straight to the recipient:
+
+```
+mintShieldedToken(rewardDomainSep, rewardAmount, disclose(nonce),
+                  left<ZswapCoinPublicKey, ContractAddress>(disclose(recipient)))
+```
+
+- `recipient` is now a `ZswapCoinPublicKey`. The EIP-712 message still signs `bytes32 recipient`: the key's 32 bytes.
+- `rewardAmount` is a constructor argument. Every claim gets the same amount, so the value can't single anyone out.
+- `rewardDomainSep = persistentHash("crosslight:reward:v1", campaignDomainSep)`, set in the constructor.
+  The token type is `tokenType(rewardDomainSep, contract address)`, so each campaign has its own token.
+- Coin nonce: `persistentHash("crosslight:coin-nonce:v1", nullifier, coinSalt())`.
+  The nullifier makes it unique per claim. `coinSalt` is a private random witness from the claimer.
+
+### Design finding: the nonce must not be computable from public data
+Reading the generated code shows what a mint puts in the public transcript: the token domain,
+the amount and the **coin commitment** `H(nonce, color, value, recipient)`. The nonce and the
+recipient are not published. But color and value are public, so if the nonce were derived only
+from public data (a counter, or the nullifier alone), anyone could hash a list of candidate
+Midnight public keys and see which one matches the commitment, which links the claim to the
+recipient. The private salt closes that.
+
+### Tests added (`test/claim.e2e.mjs`)
+| case | result |
+|---|---|
+| payout amount and token domain stored at deploy | pass |
+| exactly one shielded coin minted per claim | pass |
+| coin goes to the signed recipient, fixed amount, campaign token type | pass |
+| leak detector finds a public 32-byte value (token domain) in the transcript | pass (sanity check) |
+| recipient bytes not in the public transcript (either byte order) | pass |
+| coin nonce not in the public transcript | pass |
+| Ethereum address not in the public transcript | pass |
+| two holders paying the same key get coins with different nonces | pass |
+| rejected double claim mints nothing, ledger unchanged | pass |
+| ledger holds no address and no recipient | pass |
+
+### Open question for preprod
+The docs note that `sendShielded` doesn't create coin ciphertexts, so a recipient other than
+the submitter may never learn about the coin. They don't say whether the same holds for a
+mint to a user key. Until preprod shows otherwise, the claim should be submitted by the wallet
+that owns `recipient`.
+
+## 3. Preprod scripts (written, not yet run on preprod)
+- `scripts/wallet.ts`: `--new` writes a test wallet seed, a private-state password and an Ethereum
+  test key to the gitignored `.env`, and prints the faucet address before syncing. Then it syncs,
+  waits for tNIGHT, registers it for DUST and waits for enough DUST. Re-running is safe: synced
+  state is saved in `.wallet-state/`.
+- `scripts/deploy.ts <addresses.txt>`: `Snapshot.build` → `deployArgs` → `deployContract`, then writes
+  `deployments/preprod.json` (contract address, tx, campaign domain, snapshot root).
+- `scripts/claim.ts`: signs EIP-712 with `ETH_PRIVATE_KEY` (or takes `--signature`), pays this
+  wallet's coin public key by default, and runs `submitCallTx(..., circuitId: 'claim')`. A second run
+  for the same address should stop at `already claimed`: the circuit is run locally against the
+  on-chain ledger state before anything is submitted.
+- `deployments/preprod-addresses.txt`: 1,000 random test addresses, one of which is the demo key.
+
+What changed from the spec's assumptions (from the docs, 2026-12-20):
+- Midnight.js 6 is published under `@midnightntwrk/` (no hyphen); `@midnight-ntwrk/midnight-js-*` stops at 5.0.1.
+- The Midnight-hosted preprod RPC and indexer were retired (October to November 2026). Preprod now
+  goes through Blockfrost, and every request needs a Midnight Preprod project id (`nightpreprod...`).
+- The wallet code follows the official token-transfers example (Wallet SDK 2.0.1 + testkit-js),
+  including its workarounds: DUST registration retried on `ProtocolVersionMismatchError`, and the
+  Ledger 8 DUST history skipped on first sync.
+- Scripts are TypeScript run with `tsx`; `npm run typecheck` passes.
+
+## 4. Snapshot speed
+The time is in Poseidon (`transientHash`), about 0.17 ms per call in the WASM runtime, not in
+copying trees. So hashing fewer times helps only a little. Spreading each level over threads is
+what helps.
+
+- `new Snapshot(addrs)`: builds the tree level by level in plain JS (one leaf hash and about one
+  node hash per address). Empty-subtree digests are read from the runtime's own tree, never hard-coded.
+- `await Snapshot.build(addrs, { workers })`: same tree, with each level's hashes split across
+  worker threads (`sdk/snapshot-worker.mjs`). Lists under 4,096 addresses build on the calling thread.
+- `test/snapshot.mjs` pins roots and paths to `StateBoundedMerkleTree` for n = 1, 2, 3, 7, 8, 33 and 257,
+  and checks that the parallel build matches the sequential one. The end-to-end test then
+  checks the in-circuit `merkleTreePathRoot` against these paths.
+- Empty and duplicate address lists are now rejected.
+
+| addresses | week 2 (update + rehash) | `new Snapshot` (1 thread) | `Snapshot.build` (9 workers) |
+|---|---|---|---|
+| 1,000 | — | 0.20 s | 0.20 s |
+| 10,000 | 2.09 s | 1.79 s | 0.76 s |
+| 100,000 | 26.9 s | 18.2 s | **4.9 s** |
+
+(Week 2's figures of 0.4 s / 6.9 s were measured on the cloud sandbox; the week 2 column above
+is the old code re-run on this machine.)
+
+## Still to do
+- Run on preprod: deploy, one successful claim, one rejected double claim.

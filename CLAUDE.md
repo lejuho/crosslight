@@ -7,12 +7,18 @@ track (weeks 5–8, ends 2027-01-17).
 
 ## Pinned versions (ledger 9)
 - Compact toolchain 0.37.0 (language 0.29), compact-runtime 0.22.0
-- Midnight.js 6.0.0, Wallet SDK 2.0.1, proof server 9.0.2, indexer 4.4.101
+- Midnight.js 6.0.0 (npm scope `@midnightntwrk/`, no hyphen), Wallet SDK 2.0.1, proof server 9.0.2, indexer 4.4.101
+- Preprod goes through Blockfrost (Midnight-hosted preprod RPC/indexer were retired in Oct–Nov 2026)
 - Older (Compact 0.31 / runtime 0.16 / ledger 8) is refused for new deployments.
 
 ## Commands
 - `npm run build` — compile contracts to `build/` with `--skip-zk` (needs `compactc` 0.37.0 on PATH)
-- `npm test` — `test/equiv.mjs` (Compact vs ethers) + `test/claim.e2e.mjs` (local claim flow)
+- `npm test` — `test/equiv.mjs` (Compact vs ethers) + `test/snapshot.mjs` (tree vs runtime) + `test/claim.e2e.mjs` (local claim flow)
+- `node test/bench-snapshot.mjs` — snapshot build time at 1k/10k/100k
+- `npm run prove` — one real `claim` proof via the local proof server (needs `build/claim-zk` keys + Docker)
+- `npm run wallet|deploy|claim` — preprod scripts (tsx). Secrets live only in gitignored `.env`:
+  `BLOCKFROST_PROJECT_ID`, `MIDNIGHT_SEED`, `PRIVATE_STATE_PASSWORD`, `ETH_PRIVATE_KEY` (test key)
+- `npm run typecheck` — tsc over `scripts/`
 - Circuit size: `compactc contracts/claim.compact /tmp/out && zkir-v3 mock-compile-many /tmp/out/zkir`
   (zkir-v3 ships in the compactc release zip)
 
@@ -24,6 +30,8 @@ track (weeks 5–8, ends 2027-01-17).
   signature is bound to this campaign and recipient.
 - Compact has no byte literals: constants like 0x1901 are set in the constructor.
 - Pure circuits produce no ZKIR; cost probes must touch the ledger.
+- The payout coin nonce mixes in a private `coinSalt` witness: without it the nonce is computable from
+  public data and anyone could test candidate public keys against the coin commitment.
 - Keep every test in `test/` passing; add a test for each new rejection path.
 
 ## Project rules (NightForce guidebook)
@@ -32,4 +40,4 @@ track (weeks 5–8, ends 2027-01-17).
 - Test values only; this is not audited.
 
 ## Docs
-- docs/SPIKE-REPORT.md (week 1), docs/WEEK2.md (week 2), docs/WEEK3-SPEC.md (current task)
+- docs/SPIKE-REPORT.md (week 1), docs/WEEK2.md (week 2), docs/WEEK3-SPEC.md (current task), docs/WEEK3.md (week 3 results)
