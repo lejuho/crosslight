@@ -4,8 +4,10 @@
   "description": "Verify Ethereum signatures and EAS attestations inside Midnight Compact contracts",
   "main": "index.js",
   "scripts": {
-    "test": "node test/equiv.mjs",
-    "build:pure": "compactc --skip-zk contracts/pure/pure.compact build/pure"
+    "test": "node test/equiv.mjs && node test/claim.e2e.mjs",
+    "build:pure": "compactc --skip-zk contracts/pure/pure.compact build/pure",
+    "build:claim": "compactc --skip-zk contracts/claim.compact build/claim",
+    "build": "npm run build:pure && npm run build:claim"
   },
   "keywords": [],
   "author": "",

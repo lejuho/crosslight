@@ -1,32 +1,46 @@
 pragma language_version >= 0.29;
 import CompactStandardLibrary;
 
-// Prototype: private cross-chain claim.
-// The holder proves (a) an EIP-712 signature by some Ethereum key over a claim bound to this
-// campaign and their Midnight recipient key, (b) that key's address is in the snapshot Merkle
-// tree, without revealing the address. Only a nullifier derived from the address is disclosed.
+// Crosslight prototype: private cross-chain claim.
+//
+// A holder proves, without revealing their Ethereum address, that:
+//   1. some Ethereum key signed an EIP-712 `Claim(bytes32 recipient)` message for this
+//      campaign's domain, naming the Midnight recipient they want paid, and
+//   2. that key's address is a leaf of the snapshot Merkle tree fixed at deploy time.
+// Public: a nullifier derived from the address (never from the signature, which is
+// malleable). NOTE: the snapshot is public, so anyone can recompute every address's
+// nullifier and see WHICH snapshot addresses claimed. What stays hidden is who they
+// are on Midnight: the recipient is never disclosed (week 3 pays it with a shielded
+// transfer). Unlinkable per-address nullifiers would need PLUME (ERC-7524) wallet support.
 export ledger snapshotRoot: MerkleTreeDigest;
-export ledger campaignDomainSep: Bytes<32>;
-export ledger eip712Prefix: Bytes<2>; // 0x1901, set at deploy (no byte literals in Compact)
-export ledger claimed: Set<Bytes<32>>;
+export ledger campaignDomainSep: Bytes<32>;  // EIP-712 domain separator of this campaign
+export ledger claimTypeHash: Bytes<32>;      // keccak256("Claim(bytes32 recipient)")
+export ledger eip712Prefix: Bytes<2>;        // 0x1901 (Compact has no byte literals)
+export ledger claimed: Set<Bytes<32>>;      // nullifiers
 
 witness snapshotPath(addr: Bytes<20>): MerkleTreePath<20, Bytes<20>>;
 
-constructor(root: MerkleTreeDigest, domainSep: Bytes<32>, prefix1901: Bytes<2>) {
-  eip712Prefix = disclose(prefix1901);
+constructor(root: MerkleTreeDigest, domainSep: Bytes<32>, typeHash: Bytes<32>, prefix1901: Bytes<2>) {
   snapshotRoot = disclose(root);
   campaignDomainSep = disclose(domainSep);
+  claimTypeHash = disclose(typeHash);
+  eip712Prefix = disclose(prefix1901);
 }
 
-export circuit claim(structHash: Bytes<32>, sig: Secp256k1EcdsaSignature, pk: Secp256k1Point): [] {
-  // EIP-712 digest bound to the campaign domain stored on-chain
-  const h = keccak256<[Bytes<2>, Bytes<32>, Bytes<32>]>([eip712Prefix, campaignDomainSep, structHash]);
-  assert(secp256k1EcdsaVerify(h, sig, pk), "bad signature");
+export circuit claim(recipient: Bytes<32>, sig: Secp256k1EcdsaSignature, pk: Secp256k1Point): [] {
+  // EIP-712 digest, rebuilt in-circuit so the signature is bound to this campaign and recipient
+  const structHash = keccak256<[Bytes<32>, Bytes<32>]>([claimTypeHash, recipient]);
+  const digest = keccak256<[Bytes<2>, Bytes<32>, Bytes<32>]>([eip712Prefix, campaignDomainSep, structHash]);
+  assert(secp256k1EcdsaVerify(digest, sig, pk), "bad signature");
+
+  // snapshot membership, address stays private
   const addr = secp256k1EthereumAddress(pk);
   const path = snapshotPath(addr);
   assert(path.leaf == addr, "path leaf mismatch");
   assert(merkleTreePathRoot<20, Bytes<20>>(path) == snapshotRoot, "not in snapshot");
-  const nul = persistentHash<Vector<2, Bytes<32>>>([pad(32, "nightbridge:nul"), keccak256<Bytes<20>>(addr)]);
+
+  // one claim per address, per campaign
+  const nul = persistentHash<Vector<3, Bytes<32>>>([pad(32, "crosslight:nullifier:v1"), campaignDomainSep, keccak256<Bytes<20>>(addr)]);
   assert(!claimed.member(disclose(nul)), "already claimed");
   claimed.insert(disclose(nul));
 }
