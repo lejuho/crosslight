@@ -39,7 +39,12 @@ A nullifier from the signature is not an option: ECDSA signatures can be re-rand
 nullifiers need a deterministic key-bound value such as PLUME (ERC-7524), which needs
 wallet support.
 
-## Known limits
+## Known limits (at the end of week 2; all three were resolved in week 3, see WEEK3.md)
 - Snapshot build in JS is superlinear: 1,000 addresses 0.4 s, 10,000 addresses 6.9 s. Needs batching before 100k+.
+  *Week 3: 100,000 addresses in 4.9 s.*
 - No proving or on-chain run yet (SRS host unreachable from this sandbox).
+  *Week 3: real proofs in ~16 s; deployed and claimed on preprod.*
 - No payout yet (week 3).
+  *Week 3: fixed shielded payout per claim.*
+
+The privacy model above is kept up to date in [PRIVACY.md](PRIVACY.md).

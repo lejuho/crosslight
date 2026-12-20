@@ -43,4 +43,5 @@ track (weeks 5–8, ends 2027-01-17).
 - Test values only; this is not audited.
 
 ## Docs
-- docs/SPIKE-REPORT.md (week 1), docs/WEEK2.md (week 2), docs/WEEK3-SPEC.md (current task), docs/WEEK3.md (week 3 results)
+- docs/SPIKE-REPORT.md (week 1), docs/WEEK2.md (week 2), docs/WEEK3-SPEC.md (week 3 task), docs/WEEK3.md (week 3 results)
+- docs/PRIVACY.md (what is and isn't hidden; keep it in step with the contract), docs/GUIDE.ko.md (Korean guide)
