@@ -1,0 +1,24 @@
+{
+  "network": "preprod",
+  "contractAddress": "dd3c0b04fb535d6e3816688f112a56b8f475c9dedc800b9569ca4e64dc0f4d98",
+  "txId": "0022be8937e1666122fc41b703f7d8b08876bf4263a5490d3b0700ea0cb14de0e2",
+  "blockHeight": 3917300,
+  "status": "SucceedEntirely",
+  "deployedAt": "2026-12-20T09:23:26.940Z",
+  "seconds": 21.432,
+  "campaign": {
+    "domain": {
+      "name": "Crosslight preprod test campaign",
+      "version": "1",
+      "chainId": 1,
+      "verifyingContract": "0x0000000000000000000000000000000000000000"
+    },
+    "domainSeparator": "0x6605c788717ec26cafec2b500998721178fdd464f5e7887de8b513a1886c77db",
+    "rewardAmount": "1000"
+  },
+  "snapshot": {
+    "file": "preprod-addresses.txt",
+    "size": 1000,
+    "root": "35438916385019010118822982117910733263310548069107362547584380830625947903823"
+  }
+}

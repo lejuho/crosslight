@@ -12,7 +12,7 @@ own server or a database of users.
 Under the hood: Ethereum signatures (EIP-191, EIP-712) and EAS off-chain attestations
 are verified inside Midnight Compact contracts with zero-knowledge proofs.
 
-Status: week 3, private claim with a fixed shielded payout runs end to end locally; real proof generation in progress (KR NightForce 2기, weeks 5–8). Not audited. Test values only.
+Status: week 3, private claim with a fixed shielded payout, deployed and claimed on Midnight preprod (KR NightForce 2기, weeks 5–8). Not audited. Test values only.
 
 ## Pinned versions
 - Compact toolchain 0.37.0 (ledger 9), compact-runtime 0.22.0

@@ -10,7 +10,7 @@ Measurement machine: Apple M5 (10 cores), 16 GB RAM, macOS 27.2, Node 26.15.1.
 | 0 | toolchain, `npm test` | done. compactc 0.37.0 from the release zip, all tests pass |
 | 1 | real proof and timing | done. One `claim` proof takes about 16 s on proof server 9.0.2 |
 | 2 | shielded payout | done locally, with tests. Still k=17 |
-| 3 | preprod deploy/claim scripts | scripts written and type-checked; waiting on a Blockfrost preprod token and faucet funds |
+| 3 | preprod deploy/claim scripts | done. Deployed on preprod, one claim paid out, the double claim was rejected |
 | 4 | snapshot speed | done. 100k addresses in 4.9 s |
 
 ## 1. Key generation (no `--skip-zk`)
@@ -79,13 +79,30 @@ recipient. The private salt closes that.
 | rejected double claim mints nothing, ledger unchanged | pass |
 | ledger holds no address and no recipient | pass |
 
-### Open question for preprod
+### Open question for preprod (answered in section 3)
 The docs note that `sendShielded` doesn't create coin ciphertexts, so a recipient other than
 the submitter may never learn about the coin. They don't say whether the same holds for a
 mint to a user key. Until preprod shows otherwise, the claim should be submitted by the wallet
 that owns `recipient`.
 
-## 3. Preprod scripts (written, not yet run on preprod)
+## 3. Preprod run (2026-12-20)
+| step | result |
+|---|---|
+| wallet first sync (Blockfrost, fresh seed) | 18:07 → 18:21, about 15 min; later runs restore saved state in ~6 s |
+| faucet | 5,000 tNIGHT |
+| DUST registration | tx `0050fea6d3e65bd7242359e4a13737091ce7e1294b13f4597233ab80a4d8da4a35`; enough DUST (105) right away |
+| deploy (1,000-address snapshot, 1,000 per claim) | contract `dd3c0b04fb535d6e3816688f112a56b8f475c9dedc800b9569ca4e64dc0f4d98`, tx `0022be8937e1666122fc41b703f7d8b08876bf4263a5490d3b0700ea0cb14de0e2`, block 3,917,300, `SucceedEntirely`, 21.4 s |
+| claim | tx `00564029029250b340df997d09e1660431736d9f127c562a8dabdce69a7003a35f`, block 3,917,311, `SucceedEntirely`, 42.6 s including the proof |
+| same address again | rejected before submission: `failed assert: already claimed` (circuit run against the on-chain ledger state), 1.4 s |
+| payout received | the wallet's shielded balance shows 1,000 of token `17994176…aaa8a7`, which equals `tokenType(rewardDomainSep, contract)` |
+
+The open question from section 2 is answered for the case the scripts use: when the claim is
+submitted by the wallet that owns `recipient`, the wallet picks up the minted coin. Paying a
+key that didn't submit the transaction is still untested.
+
+Deployment record: `deployments/preprod.json`.
+
+### Scripts
 - `scripts/wallet.ts`: `--new` writes a test wallet seed, a private-state password and an Ethereum
   test key to the gitignored `.env`, and prints the faucet address before syncing. Then it syncs,
   waits for tNIGHT, registers it for DUST and waits for enough DUST. Re-running is safe: synced
@@ -131,4 +148,4 @@ what helps.
 is the old code re-run on this machine.)
 
 ## Still to do
-- Run on preprod: deploy, one successful claim, one rejected double claim.
+- Pay a recipient other than the submitting wallet, and check whether that wallet learns about the coin.

@@ -4,3 +4,4 @@ build/
 .env.*
 .wallet-state/
 logs/
+midnight-level-db/
