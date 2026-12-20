@@ -10,7 +10,7 @@ Measurement machine: Apple M5 (10 cores), 16 GB RAM, macOS 27.2, Node 26.15.1.
 | 0 | toolchain, `npm test` | done. compactc 0.37.0 from the release zip, all tests pass |
 | 1 | real proof and timing | done. One `claim` proof takes about 16 s on proof server 9.0.2 |
 | 2 | shielded payout | done locally, with tests. Still k=17 |
-| 3 | preprod deploy/claim scripts | done. Deployed on preprod, one claim paid out, the double claim was rejected |
+| 3 | preprod deploy/claim scripts | done. Deployed on preprod, claims paid the submitting wallet and a separate wallet, the double claim was rejected |
 | 4 | snapshot speed | done. 100k addresses in 4.9 s |
 
 ## 1. Key generation (no `--skip-zk`)
@@ -79,7 +79,7 @@ recipient. The private salt closes that.
 | rejected double claim mints nothing, ledger unchanged | pass |
 | ledger holds no address and no recipient | pass |
 
-### Open question for preprod (answered in section 3)
+### Open question for preprod (answered in section 3: yes, given the recipient's shielded address)
 The docs note that `sendShielded` doesn't create coin ciphertexts, so a recipient other than
 the submitter may never learn about the coin. They don't say whether the same holds for a
 mint to a user key. Until preprod shows otherwise, the claim should be submitted by the wallet
@@ -97,8 +97,31 @@ that owns `recipient`.
 | payout received | the wallet's shielded balance shows 1,000 of token `17994176…aaa8a7`, which equals `tokenType(rewardDomainSep, contract)` |
 
 The open question from section 2 is answered for the case the scripts use: when the claim is
-submitted by the wallet that owns `recipient`, the wallet picks up the minted coin. Paying a
-key that didn't submit the transaction is still untested.
+submitted by the wallet that owns `recipient`, the wallet picks up the minted coin.
+
+### Paying a wallet that didn't submit the claim
+A second campaign was deployed so a fresh holder could claim (the first demo key had already
+claimed). Wallet A (funded) submitted the claim; the reward went to wallet B, a new seed that
+holds no NIGHT and never sent a transaction.
+
+| step | result |
+|---|---|
+| deploy campaign 2 (week-3 list + a second test key, 1,001 addresses) | contract `aa663987942887f48ef92c5030d7a23766610aeb4e70826d59c5428db1d51041`, tx `0059a98411ee82cdc269890992683485abcc313ca76ee7f7e0c7c13b65be4f678b`, block 3,919,128, `SucceedEntirely`, 24.9 s |
+| claim with `--recipient <B's coin public key>` | refused by Midnight.js before proving: `Unable to resolve encryption public key for recipient …` |
+| claim with `--recipient <B's shielded address>` | tx `00ad376b2a5d8ab623223345b22562ae5f7a6053f79db3f0910eb905272beb3726`, block 3,919,160, `SucceedEntirely`, 66.6 s |
+| wallet A's shielded balance | unchanged: only campaign 1's token. No campaign 2 token |
+| wallet B's shielded balance (first sync, about 47 min) | 1,000 of token `a8622c65…dffcb0`, which equals `tokenType(rewardDomainSep, contract 2)` |
+
+**Finding: the payer needs the recipient's encryption key, not just the coin public key.**
+The coin is encrypted to the recipient so their wallet can find it on chain. Midnight.js knows only
+the submitting wallet's own encryption key; for any other coin public key it needs a mapping
+passed as `additionalCoinEncPublicKeyMappings` on the call, and refuses to build the transaction
+without one rather than minting a coin nobody could find. A Midnight shielded address
+(`mn_shield-addr_…`) carries both keys, so `claim.ts --recipient` now takes the shielded address.
+The circuit and the EIP-712 message are unchanged: they still use only the coin public key.
+
+So a holder can claim from any funded wallet (or a relayer) and send the reward to a separate
+wallet. Deployment record: `deployments/preprod-2.json`.
 
 Deployment record: `deployments/preprod.json`.
 
@@ -110,10 +133,14 @@ Deployment record: `deployments/preprod.json`.
 - `scripts/deploy.ts <addresses.txt>`: `Snapshot.build` → `deployArgs` → `deployContract`, then writes
   `deployments/preprod.json` (contract address, tx, campaign domain, snapshot root).
 - `scripts/claim.ts`: signs EIP-712 with `ETH_PRIVATE_KEY` (or takes `--signature`), pays this
-  wallet's coin public key by default, and runs `submitCallTx(..., circuitId: 'claim')`. A second run
+  wallet by default or another wallet's shielded address with `--recipient mn_shield-addr_…`, and runs `submitCallTx(..., circuitId: 'claim')`. A second run
   for the same address should stop at `already claimed`: the circuit is run locally against the
   on-chain ledger state before anything is submitted.
+- `scripts/balance.ts`: syncs any wallet (`MIDNIGHT_SEED=… npm run balance`) and prints its shielded
+  address and balances, without waiting for funds.
+- `CROSSLIGHT_DEPLOYMENT=deployments/<file>.json` makes deploy and claim use another deployment record.
 - `deployments/preprod-addresses.txt`: 1,000 random test addresses, one of which is the demo key.
+  `deployments/preprod-2-addresses.txt` adds a second demo key.
 
 What changed from the spec's assumptions (from the docs, 2026-12-20):
 - Midnight.js 6 is published under `@midnightntwrk/` (no hyphen); `@midnight-ntwrk/midnight-js-*` stops at 5.0.1.
@@ -148,4 +175,4 @@ what helps.
 is the old code re-run on this machine.)
 
 ## Still to do
-- Pay a recipient other than the submitting wallet, and check whether that wallet learns about the coin.
+- Nothing open from the week 3 spec. Paying another wallet works (section 3).

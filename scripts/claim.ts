@@ -2,7 +2,11 @@
 //
 //   ETH_PRIVATE_KEY=0x... npm run claim            # sign here (test key only)
 //   npm run claim -- --signature 0x...             # a signature made elsewhere (e.g. MetaMask)
-//   npm run claim -- --recipient <coin pk hex>     # pay another key (default: this wallet's)
+//   npm run claim -- --recipient mn_shield-addr_…  # pay another wallet (default: this one)
+//
+// Another wallet must be named by its shielded address, not a bare coin public key: the payout coin is
+// encrypted to the recipient's encryption public key, which only the address carries. Without it the
+// coin could not be found by the recipient's wallet, and Midnight.js refuses to build the transaction.
 //
 // The holder signs EIP-712 Claim(bytes32 recipient) for the campaign domain in deployments/<network>.json.
 import { readFileSync } from 'node:fs';
@@ -11,7 +15,9 @@ import { ethers } from 'ethers';
 import { submitCallTx } from '@midnightntwrk/midnight-js-contracts';
 // @ts-ignore plain JS SDK
 import { Snapshot, CLAIM_TYPES, claimInputs } from '../sdk/index.mjs';
-import { PRIVATE_STATE_ID, buildProviders, compiledClaim, deploymentFile, logger, openWallet, preprodConfig } from './lib/network.js';
+import {
+  PRIVATE_STATE_ID, buildProviders, compiledClaim, deploymentFile, logger, openWallet, parseShieldedAddress, preprodConfig,
+} from './lib/network.js';
 
 const argv = process.argv.slice(2);
 const opt = (name: string) => { const i = argv.indexOf(`--${name}`); return i >= 0 ? argv[i + 1] : undefined; };
@@ -25,9 +31,17 @@ const snapshot = await Snapshot.build(addresses);
 if (snapshot.root().field.toString() !== dep.snapshot.root) throw new Error('address file no longer matches the deployed snapshot root');
 
 const wallet = await openWallet(config);
-const recipientHex = opt('recipient') ?? wallet.getCoinPublicKey();
-const recipient = ethers.getBytes('0x' + recipientHex.replace(/^0x/, ''));
-if (recipient.length !== 32) throw new Error('recipient must be a 32-byte coin public key');
+const recipientArg = opt('recipient');
+// Coin public key -> encryption public key, for a recipient that is not this wallet.
+const encKeys = new Map<string, string>();
+let recipientHex = String(wallet.getCoinPublicKey());
+if (recipientArg) {
+  if (!recipientArg.startsWith('mn_')) throw new Error('--recipient takes a shielded address (mn_shield-addr_…), which carries the encryption key the payout needs');
+  const r = parseShieldedAddress(recipientArg, config.networkId);
+  recipientHex = r.coinPublicKey;
+  encKeys.set(r.coinPublicKey, r.encryptionPublicKey);
+}
+const recipient = ethers.getBytes('0x' + recipientHex);
 
 let signature = opt('signature');
 if (!signature) {
@@ -47,6 +61,7 @@ try {
     privateStateId: PRIVATE_STATE_ID,
     circuitId: 'claim',
     args: [inp.recipient, inp.sig, inp.pk],
+    additionalCoinEncPublicKeyMappings: encKeys,
   } as any);
   const pub = (res as any).public;
   console.log(JSON.stringify({ result: 'claimed', txId: pub.txId, blockHeight: pub.blockHeight, status: pub.status, seconds: (Date.now() - t) / 1000 }, null, 2));

@@ -12,7 +12,8 @@
     "wallet": "tsx scripts/wallet.ts",
     "deploy": "tsx scripts/deploy.ts",
     "claim": "tsx scripts/claim.ts",
-    "typecheck": "tsc --noEmit -p scripts"
+    "typecheck": "tsc --noEmit -p scripts",
+    "balance": "tsx scripts/balance.ts"
   },
   "keywords": [],
   "author": "",

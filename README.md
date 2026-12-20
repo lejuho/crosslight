@@ -38,6 +38,8 @@ npm run wallet -- --new     # test wallet + test Ethereum key into .env (gitigno
 npm run wallet              # sync, wait for faucet tNIGHT, register DUST
 npm run deploy -- deployments/preprod-addresses.txt
 npm run claim               # second run is rejected: already claimed
+npm run claim -- --recipient mn_shield-addr_...   # pay another wallet (its shielded address)
+npm run balance             # sync and print shielded address and balances
 ```
 
 ## Layout
@@ -50,8 +52,8 @@ npm run claim               # second run is rejected: already claimed
 - `test/snapshot.mjs` — snapshot root and paths match the runtime's Merkle tree
 - `test/equiv.mjs` — Compact vs ethers equivalence test
 - `scripts/prove-claim.mjs` — one real proof through the local proof server, with timing
-- `scripts/wallet.ts`, `scripts/deploy.ts`, `scripts/claim.ts` — preprod wallet setup, deploy, claim
-- `deployments/` — preprod address list and deployment record
+- `scripts/wallet.ts`, `scripts/deploy.ts`, `scripts/claim.ts`, `scripts/balance.ts` — preprod wallet setup, deploy, claim, balance
+- `deployments/` — preprod address lists and deployment records
 - `docs/SPIKE-REPORT.md` — week 1 results (correctness, circuit sizes)
 - `docs/WEEK2.md` — week 2 results and the privacy model (what is and isn't hidden)
 - `docs/WEEK3.md` — week 3 results (shielded payout, key generation, snapshot speed)

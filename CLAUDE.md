@@ -18,6 +18,7 @@ track (weeks 5–8, ends 2027-01-17).
 - `npm run prove` — one real `claim` proof via the local proof server (needs `build/claim-zk` keys + Docker)
 - `npm run wallet|deploy|claim` — preprod scripts (tsx). Secrets live only in gitignored `.env`:
   `BLOCKFROST_PROJECT_ID`, `MIDNIGHT_SEED`, `PRIVATE_STATE_PASSWORD`, `ETH_PRIVATE_KEY` (test key)
+- `npm run balance` — sync a wallet (`MIDNIGHT_SEED=…` to pick another) and print balances; `CROSSLIGHT_DEPLOYMENT=` picks a deployment record
 - `npm run typecheck` — tsc over `scripts/`
 - Circuit size: `compactc contracts/claim.compact /tmp/out && zkir-v3 mock-compile-many /tmp/out/zkir`
   (zkir-v3 ships in the compactc release zip)
@@ -32,6 +33,8 @@ track (weeks 5–8, ends 2027-01-17).
 - Pure circuits produce no ZKIR; cost probes must touch the ledger.
 - The payout coin nonce mixes in a private `coinSalt` witness: without it the nonce is computable from
   public data and anyone could test candidate public keys against the coin commitment.
+- Paying a wallet other than the submitter needs its encryption key too: name it by shielded address
+  (`mn_shield-addr_…`) and pass `additionalCoinEncPublicKeyMappings`; a bare coin public key is refused.
 - Keep every test in `test/` passing; add a test for each new rejection path.
 
 ## Project rules (NightForce guidebook)

@@ -8,7 +8,7 @@ import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import * as Rx from 'rxjs';
 import { MidnightWalletProvider, syncWallet, waitForNightThenDust, walletSecretFromEnv } from './lib/wallet.js';
-import { envConfiguration, logger, preprodConfig } from './lib/network.js';
+import { envConfiguration, logger, preprodConfig, shieldedAddress } from './lib/network.js';
 
 const ENV = fileURLToPath(new URL('../.env', import.meta.url));
 
@@ -31,6 +31,7 @@ const config = preprodConfig();
 const env = envConfiguration(config);
 const wallet = await MidnightWalletProvider.build(logger, env, walletSecretFromEnv());
 console.log(`\nunshielded address (faucet): ${String(wallet.unshieldedKeystore.getBech32Address())}`);
+console.log(`shielded address (payouts):  ${shieldedAddress(wallet, config.networkId)}`);
 console.log(`shielded coin public key:    ${wallet.getCoinPublicKey()}`);
 console.log(`faucet: ${config.faucet}\n`);
 
